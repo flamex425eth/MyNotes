@@ -3,8 +3,20 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+enum NoteStatus {
+  draft
+  published
+  private
+}
+
+enum TabType {
+  notes_list
+  markdown_page
+  files_gallery
 }
 
 model User {
@@ -21,7 +33,7 @@ model Note {
   slug       String     @unique
   contentMd  String     @default("")
   excerpt    String     @default("")
-  status     String     @default("draft") // draft | published | private
+  status     NoteStatus @default(draft)
   categoryId String?
   category   Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   tags       NoteTag[]
@@ -82,11 +94,11 @@ model NoteFile {
 }
 
 model Tab {
-  id     String @id @default(cuid())
+  id     String  @id @default(cuid())
   title  String
-  slug   String @unique
-  type   String // notes-list | markdown-page | files-gallery
-  config String @default("{}") // JSON
+  slug   String  @unique
+  type   TabType
+  config Json
 
   @@index([slug])
 }

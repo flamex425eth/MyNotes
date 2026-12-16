@@ -35,9 +35,9 @@ export default async function HomePage() {
               >
                 <h3 className="font-medium mb-1">{tab.title}</h3>
                 <span className="text-sm text-[var(--muted-foreground)]">
-                  {tab.type === 'notes-list' && 'Список заметок'}
-                  {tab.type === 'markdown-page' && 'Страница'}
-                  {tab.type === 'files-gallery' && 'Галерея файлов'}
+                  {tab.type === 'notes_list' && 'Список заметок'}
+                  {tab.type === 'markdown_page' && 'Страница'}
+                  {tab.type === 'files_gallery' && 'Галерея файлов'}
                 </span>
               </a>
             ))}

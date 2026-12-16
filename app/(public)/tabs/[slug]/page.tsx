@@ -25,28 +25,29 @@ export default async function TabPage({ params }: Props) {
 
   if (!tab) notFound()
 
-  const config = JSON.parse(tab.config || '{}')
+  // config — поле типа Json в Prisma (возвращается как объект)
+  const config = (tab.config ?? {}) as Record<string, unknown>
 
   return (
     <div className="container-custom py-12">
       <h1 className="text-3xl font-bold mb-8">{tab.title}</h1>
 
-      {tab.type === 'markdown-page' && (
+      {tab.type === 'markdown_page' && (
         <div className="prose prose-neutral dark:prose-invert max-w-none">
           <ReactMarkdown
             remarkPlugins={[remarkGfm, remarkMath]}
             rehypePlugins={[rehypeKatex]}
           >
-            {config.content || ''}
+            {String(config.content ?? '')}
           </ReactMarkdown>
         </div>
       )}
 
-      {tab.type === 'notes-list' && (
-        <NotesList categorySlug={config.categorySlug} tagSlug={config.tagSlug} />
+      {tab.type === 'notes_list' && (
+        <NotesList categorySlug={String(config.categorySlug ?? '') || undefined} tagSlug={String(config.tagSlug ?? '') || undefined} />
       )}
 
-      {tab.type === 'files-gallery' && (
+      {tab.type === 'files_gallery' && (
         <FilesGallery />
       )}
     </div>

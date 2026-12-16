@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { TabType, Prisma } from '@prisma/client'
 import { z } from 'zod'
 
 const createTabSchema = z.object({
   title: z.string().min(1).max(200),
   slug: z.string().min(1).max(200).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-  type: z.enum(['notes-list', 'markdown-page', 'files-gallery']),
+  type: z.nativeEnum(TabType),
   config: z.record(z.unknown()).optional(),
 })
 
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
         title: data.title,
         slug: data.slug,
         type: data.type,
-        config: JSON.stringify(data.config || {}),
+        config: (data.config ?? {}) as Prisma.InputJsonValue,
       },
     })
 
@@ -55,7 +56,7 @@ export async function PUT(request: NextRequest) {
         title: data.title,
         slug: data.slug,
         type: data.type,
-        config: data.config ? JSON.stringify(data.config) : undefined,
+        config: data.config ? (data.config as Prisma.InputJsonValue) : undefined,
       },
     })
 

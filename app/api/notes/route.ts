@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { NoteStatus } from '@prisma/client'
 import { z } from 'zod'
 
 // Транслитерация кириллицы в латиницу
@@ -56,7 +57,7 @@ const createNoteSchema = z.object({
   title: z.string().min(1, 'Title is required').max(200),
   contentMd: z.string().optional().default(''),
   excerpt: z.string().max(500).optional().default(''),
-  status: z.enum(['draft', 'published', 'private']).default('draft'),
+  status: z.nativeEnum(NoteStatus).optional(),
   categoryId: z.string().optional().nullable(),
   tags: z.array(z.string()).optional().default([]),
 })
@@ -76,8 +77,9 @@ export async function GET(request: NextRequest) {
 
     const where: Record<string, unknown> = {}
 
-    if (status) {
-      where.status = status
+    // Фильтрация по статусу (enum NoteStatus: draft | published | private)
+    if (status && Object.values(NoteStatus).includes(status as NoteStatus)) {
+      where.status = status as NoteStatus
     }
 
     if (category) {
@@ -139,7 +141,7 @@ export async function POST(request: NextRequest) {
         slug,
         contentMd: data.contentMd,
         excerpt: data.excerpt,
-        status: data.status,
+        status: data.status ?? NoteStatus.draft,
         categoryId: data.categoryId || null,
       },
     })
