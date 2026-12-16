@@ -1,0 +1,98 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Note {
+  id         String     @id @default(cuid())
+  title      String
+  slug       String     @unique
+  contentMd  String     @default("")
+  excerpt    String     @default("")
+  status     String     @default("draft") // draft | published | private
+  categoryId String?
+  category   Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags       NoteTag[]
+  files      NoteFile[]
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  @@index([slug])
+  @@index([status])
+  @@index([categoryId])
+}
+
+model Category {
+  id    String @id @default(cuid())
+  name  String
+  slug  String @unique
+  notes Note[]
+
+  @@index([slug])
+}
+
+model Tag {
+  id    String    @id @default(cuid())
+  name  String
+  slug  String    @unique
+  notes NoteTag[]
+
+  @@index([slug])
+}
+
+model NoteTag {
+  noteId String
+  tagId  String
+  note   Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  tag    Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([noteId, tagId])
+}
+
+model File {
+  id        String     @id @default(cuid())
+  name      String
+  path      String
+  mime      String
+  size      Int
+  isPublic  Boolean    @default(false)
+  notes     NoteFile[]
+  createdAt DateTime   @default(now())
+}
+
+model NoteFile {
+  noteId String
+  fileId String
+  note   Note @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  file   File @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@id([noteId, fileId])
+}
+
+model Tab {
+  id     String @id @default(cuid())
+  title  String
+  slug   String @unique
+  type   String // notes-list | markdown-page | files-gallery
+  config String @default("{}") // JSON
+
+  @@index([slug])
+}
+
+model Setting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String @default("")
+}
