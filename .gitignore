@@ -7,4 +7,6 @@ build/
 .env
 .env.local
 *.tsbuildinfo
-next-env.d.tsы
+next-env.d.ts
+*.db
+*.db-journal
