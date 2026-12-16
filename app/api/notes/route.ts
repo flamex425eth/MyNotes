@@ -2,124 +2,203 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 
-const createNoteSchema = z.object({
-  title: z.string().min(1).max(200),
-  slug: z.string().min(1).max(200).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-  contentMd: z.string().optional(),
-  excerpt: z.string().max(500).optional(),
-  status: z.enum(['draft', 'published', 'private']).optional(),
-  categoryId: z.string().optional().nullable(),
-  tags: z.array(z.string()).optional(),
-})
+// Транслитерация кириллицы в латиницу
+function transliterate(text: string): string {
+  const map: Record<string, string> = {
+    'а': 'a', 'б': 'b', 'в': 'v', 'г': 'g', 'д': 'd',
+    'е': 'e', 'ё': 'yo', 'ж': 'zh', 'з': 'z', 'и': 'i',
+    'й': 'y', 'к': 'k', 'л': 'l', 'м': 'm', 'н': 'n',
+    'о': 'o', 'п': 'p', 'р': 'r', 'с': 's', 'т': 't',
+    'у': 'u', 'ф': 'f', 'х': 'h', 'ц': 'ts', 'ч': 'ch',
+    'ш': 'sh', 'щ': 'sch', 'ъ': '', 'ы': 'y', 'ь': '',
+    'э': 'e', 'ю': 'yu', 'я': 'ya',
+    'А': 'A', 'Б': 'B', 'В': 'V', 'Г': 'G', 'Д': 'D',
+    'Е': 'E', 'Ё': 'Yo', 'Ж': 'Zh', 'З': 'Z', 'И': 'I',
+    'Й': 'Y', 'К': 'K', 'Л': 'L', 'М': 'M', 'Н': 'N',
+    'О': 'O', 'П': 'P', 'Р': 'R', 'С': 'S', 'Т': 'T',
+    'У': 'U', 'Ф': 'F', 'Х': 'H', 'Ц': 'Ts', 'Ч': 'Ch',
+    'Ш': 'Sh', 'Щ': 'Sch', 'Ъ': '', 'Ы': 'Y', 'Ь': '',
+    'Э': 'E', 'Ю': 'Yu', 'Я': 'Ya',
+    ' ': '-', '_': '-', '.': '-', '/': '-',
+  }
 
-export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url)
-  const status = searchParams.get('status')
-  const category = searchParams.get('category')
-  const limit = parseInt(searchParams.get('limit') || '50')
-
-  const where: Record<string, unknown> = {}
-
-  if (status) where.status = status
-  if (category) where.category = { slug: category }
-
-  const notes = await prisma.note.findMany({
-    where,
-    orderBy: { createdAt: 'desc' },
-    take: limit,
-    include: {
-      category: true,
-      tags: { include: { tag: true } },
-    },
-  })
-
-  return NextResponse.json(notes)
+  return text
+    .split('')
+    .map((char) => map[char] || char)
+    .join('')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
 }
 
+// Генерация уникального slug
+async function generateUniqueSlug(title: string): Promise<string> {
+  let baseSlug = transliterate(title)
+
+  if (!baseSlug) {
+    baseSlug = 'note-' + Date.now().toString(36)
+  }
+
+  let slug = baseSlug
+  let counter = 1
+
+  while (await prisma.note.findUnique({ where: { slug } })) {
+    slug = `${baseSlug}-${counter}`
+    counter++
+  }
+
+  return slug
+}
+
+// Схема валидации для создания заметки
+const createNoteSchema = z.object({
+  title: z.string().min(1, 'Title is required').max(200),
+  contentMd: z.string().optional().default(''),
+  excerpt: z.string().max(500).optional().default(''),
+  status: z.enum(['draft', 'published', 'private']).default('draft'),
+  categoryId: z.string().optional().nullable(),
+  tags: z.array(z.string()).optional().default([]),
+})
+
+// GET: список заметок с пагинацией и фильтрами
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url)
+
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1'))
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20')))
+    const tag = searchParams.get('tag')
+    const category = searchParams.get('category')
+    const status = searchParams.get('status')
+
+    const skip = (page - 1) * limit
+
+    const where: Record<string, unknown> = {}
+
+    if (status) {
+      where.status = status
+    }
+
+    if (category) {
+      where.category = { slug: category }
+    }
+
+    if (tag) {
+      where.tags = {
+        some: {
+          tag: { slug: tag },
+        },
+      }
+    }
+
+    const [items, total] = await Promise.all([
+      prisma.note.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          category: true,
+          tags: {
+            include: { tag: true },
+          },
+        },
+      }),
+      prisma.note.count({ where }),
+    ])
+
+    return NextResponse.json({
+      items,
+      total,
+      page,
+      limit,
+    })
+  } catch (error) {
+    console.error('GET /api/notes error:', error)
+    return NextResponse.json(
+      { error: 'Failed to fetch notes' },
+      { status: 500 }
+    )
+  }
+}
+
+// POST: создание заметки
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
     const data = createNoteSchema.parse(body)
 
+    // Генерация уникального slug
+    const slug = await generateUniqueSlug(data.title)
+
+    // Создание заметки
     const note = await prisma.note.create({
       data: {
         title: data.title,
-        slug: data.slug,
-        contentMd: data.contentMd || '',
-        excerpt: data.excerpt || '',
-        status: data.status || 'draft',
+        slug,
+        contentMd: data.contentMd,
+        excerpt: data.excerpt,
+        status: data.status,
         categoryId: data.categoryId || null,
-      },
-      include: {
-        category: true,
-        tags: { include: { tag: true } },
       },
     })
 
+    // Создание связей с тегами
     if (data.tags && data.tags.length > 0) {
-      for (const tagName of data.tags) {
-        const slug = tagName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-zа-я0-9-]/g, '')
-        let tag = await prisma.tag.findUnique({ where: { slug } })
-        if (!tag) {
-          tag = await prisma.tag.create({
-            data: { name: tagName, slug },
-          })
-        }
-        await prisma.noteTag.create({
-          data: { noteId: note.id, tagId: tag.id },
+      const tagConnections = await Promise.all(
+        data.tags.map(async (tagName) => {
+          // Транслитерация для slug тега
+          const tagSlug = transliterate(tagName) || tagName.toLowerCase().replace(/\s+/g, '-')
+
+          // Поиск или создание тега
+          let tag = await prisma.tag.findUnique({ where: { slug: tagSlug } })
+
+          if (!tag) {
+            tag = await prisma.tag.create({
+              data: {
+                name: tagName,
+                slug: tagSlug,
+              },
+            })
+          }
+
+          return { noteId: note.id, tagId: tag.id }
+        })
+      )
+
+      // Создание связей NoteTag
+      if (tagConnections.length > 0) {
+        await prisma.noteTag.createMany({
+          data: tagConnections,
         })
       }
     }
 
-    return NextResponse.json(note, { status: 201 })
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return NextResponse.json({ errors: error.errors }, { status: 400 })
-    }
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
-  }
-}
-
-export async function PUT(request: NextRequest) {
-  try {
-    const body = await request.json()
-    const { id, ...data } = body
-
-    if (!id) {
-      return NextResponse.json({ error: 'ID is required' }, { status: 400 })
-    }
-
-    const note = await prisma.note.update({
-      where: { id },
-      data: {
-        title: data.title,
-        slug: data.slug,
-        contentMd: data.contentMd,
-        excerpt: data.excerpt,
-        status: data.status,
-        categoryId: data.categoryId,
-      },
+    // Получение полной заметки с связями
+    const fullNote = await prisma.note.findUnique({
+      where: { id: note.id },
       include: {
         category: true,
-        tags: { include: { tag: true } },
+        tags: {
+          include: { tag: true },
+        },
       },
     })
 
-    return NextResponse.json(note)
+    return NextResponse.json(fullNote, { status: 201 })
   } catch (error) {
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        { error: 'Validation failed', details: error.errors },
+        { status: 400 }
+      )
+    }
+
+    console.error('POST /api/notes error:', error)
+    return NextResponse.json(
+      { error: 'Failed to create note' },
+      { status: 500 }
+    )
   }
-}
-
-export async function DELETE(request: NextRequest) {
-  const { searchParams } = new URL(request.url)
-  const id = searchParams.get('id')
-
-  if (!id) {
-    return NextResponse.json({ error: 'ID is required' }, { status: 400 })
-  }
-
-  await prisma.note.delete({ where: { id } })
-
-  return NextResponse.json({ success: true })
 }
