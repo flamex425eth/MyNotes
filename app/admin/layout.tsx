@@ -24,11 +24,17 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           <Link href="/admin/notes" className="block px-3 py-2 rounded hover:bg-[var(--muted)] transition-colors">
             Заметки
           </Link>
+          <Link href="/admin/categories" className="block px-3 py-2 rounded hover:bg-[var(--muted)] transition-colors">
+            Категории
+          </Link>
           <Link href="/admin/tabs" className="block px-3 py-2 rounded hover:bg-[var(--muted)] transition-colors">
             Вкладки
           </Link>
           <Link href="/admin/files" className="block px-3 py-2 rounded hover:bg-[var(--muted)] transition-colors">
             Файлы
+          </Link>
+          <Link href="/admin/settings" className="block px-3 py-2 rounded hover:bg-[var(--muted)] transition-colors">
+            Настройки
           </Link>
           <hr className="border-[var(--border)] my-4" />
           <Link href="/" className="block px-3 py-2 rounded hover:bg-[var(--muted)] transition-colors text-[var(--muted-foreground)]">

@@ -1,26 +1,32 @@
 import { prisma } from '@/lib/prisma'
+import { getSiteSettings } from '@/lib/settings'
 
 export const dynamic = 'force-dynamic'
 
 export default async function HomePage() {
-  const recentNotes = await prisma.note.findMany({
-    where: { status: 'published' },
-    orderBy: { createdAt: 'desc' },
-    take: 10,
-    include: { category: true, tags: { include: { tag: true } } },
-  })
+  const [recentNotes, tabs, settings] = await Promise.all([
+    prisma.note.findMany({
+      where: { status: 'published' },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+      include: { category: true, tags: { include: { tag: true } } },
+    }),
+    prisma.tab.findMany({
+      orderBy: { title: 'asc' },
+    }),
+    getSiteSettings(),
+  ])
 
-  const tabs = await prisma.tab.findMany({
-    orderBy: { title: 'asc' },
-  })
+  // Настройки сайта с fallback на прежние тексты
+  const siteTitle = settings.site_title || 'Персональный заметочник'
+  const siteDescription =
+    settings.site_description || 'Мои заметки, идеи и знания в одном месте.'
 
   return (
     <div className="container-custom py-12">
       <section className="mb-16">
-        <h1 className="text-4xl font-bold mb-4">Персональный заметочник</h1>
-        <p className="text-lg text-[var(--muted-foreground)]">
-          Мои заметки, идеи и знания в одном месте.
-        </p>
+        <h1 className="text-4xl font-bold mb-4">{siteTitle}</h1>
+        <p className="text-lg text-[var(--muted-foreground)]">{siteDescription}</p>
       </section>
 
       {tabs.length > 0 && (

@@ -1,23 +1,31 @@
 import type { Metadata } from 'next'
 import './globals.css'
+import { getSiteSettings } from '@/lib/settings'
 
-export const metadata: Metadata = {
-  title: 'My Notes',
-  description: 'Personal notes and knowledge base',
+export async function generateMetadata(): Promise<Metadata> {
+  const { site_title, site_description } = await getSiteSettings()
+
+  return {
+    title: site_title || 'My Notes',
+    description: site_description || 'Personal notes and knowledge base',
+  }
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  const { site_title } = await getSiteSettings()
+  const logoTitle = site_title || 'MyNotes'
+
   return (
     <html lang="ru">
       <body className="min-h-screen antialiased">
         <header className="border-b border-[var(--border)]">
           <nav className="container-custom flex items-center justify-between h-16">
             <a href="/" className="text-lg font-bold">
-              📝 My Notes
+              📝 {logoTitle}
             </a>
             <div className="flex items-center gap-6 text-sm">
               <a href="/notes" className="hover:text-[var(--muted-foreground)] transition-colors">
