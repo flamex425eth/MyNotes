@@ -86,6 +86,22 @@ export async function POST(request: NextRequest) {
 
     const isPublic = formData.get('isPublic') === 'true' || formData.get('isPublic') === 'on'
 
+    // Опциональные категория и теги
+    const rawCategoryId = formData.get('categoryId')
+    const categoryId = typeof rawCategoryId === 'string' && rawCategoryId ? rawCategoryId : null
+
+    if (categoryId) {
+      const category = await prisma.category.findUnique({ where: { id: categoryId } })
+      if (!category) {
+        return NextResponse.json({ error: 'Category not found' }, { status: 400 })
+      }
+    }
+
+    const tags = String(formData.get('tags') ?? '')
+      .split(',')
+      .map((tag) => tag.trim())
+      .filter(Boolean)
+
     // Уникальное имя: timestamp + безопасное имя
     const uniqueName = `${Date.now()}-${sanitizeFileName(file.name)}`
     const diskPath = path.join(UPLOADS_DIR, uniqueName)
@@ -102,6 +118,8 @@ export async function POST(request: NextRequest) {
         mime: file.type || 'application/octet-stream',
         size: file.size,
         isPublic,
+        categoryId,
+        tags,
       },
     })
 

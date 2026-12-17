@@ -1,29 +1,34 @@
 import { PrismaClient } from '@prisma/client'
-import { hash } from 'bcryptjs'
 
 const prisma = new PrismaClient()
 
+// Категория «Оборудование» с подкатегориями (для 3D-навигации)
+const EQUIPMENT_CHILDREN: { name: string; slug: string }[] = [
+  { name: 'CPU', slug: 'equipment-cpu' },
+  { name: 'RAM', slug: 'equipment-ram' },
+  { name: 'Motherboard', slug: 'equipment-motherboard' },
+  { name: 'GPU', slug: 'equipment-gpu' },
+  { name: 'Storage', slug: 'equipment-storage' },
+  { name: 'PSU', slug: 'equipment-psu' },
+  { name: 'Cooling', slug: 'equipment-cooling' },
+]
+
 async function main() {
-  const email = process.env.ADMIN_EMAIL
-  const password = process.env.ADMIN_PASSWORD
-
-  if (!email || !password) {
-    console.error(
-      'Ошибка: переменные окружения ADMIN_EMAIL и ADMIN_PASSWORD не заданы.\n' +
-        'Добавьте их в .env (см. .env.example) и запустите seed снова: npm run db:seed'
-    )
-    process.exit(1)
-  }
-
-  const passwordHash = await hash(password, 10)
-
-  const user = await prisma.user.upsert({
-    where: { email },
-    update: { passwordHash },
-    create: { email, passwordHash },
+  const equipment = await prisma.category.upsert({
+    where: { slug: 'equipment' },
+    update: {},
+    create: { name: 'Оборудование', slug: 'equipment' },
   })
 
-  console.log(`Администратор создан/обновлён: ${user.email} (id: ${user.id})`)
+  for (const child of EQUIPMENT_CHILDREN) {
+    await prisma.category.upsert({
+      where: { slug: child.slug },
+      update: { parentId: equipment.id },
+      create: { name: child.name, slug: child.slug, parentId: equipment.id },
+    })
+  }
+
+  console.log('Категория «Оборудование» и подкатегории готовы')
 }
 
 main()

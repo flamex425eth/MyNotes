@@ -1,18 +1,8 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { getServerSession } from 'next-auth'
-import { redirect } from 'next/navigation'
-import { authOptions } from '@/lib/auth'
-import LogoutButton from './LogoutButton'
 
-// Защита на уровне layout: без сессии — редирект на /login
-export default async function AdminLayout({ children }: { children: ReactNode }) {
-  const session = await getServerSession(authOptions)
-
-  if (!session) {
-    redirect('/login')
-  }
-
+// Админка без авторизации (NextAuth удалён)
+export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-[var(--muted)]">
       <aside className="fixed left-0 top-0 bottom-0 w-64 bg-[var(--background)] border-r border-[var(--border)] p-6">
@@ -41,15 +31,6 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             ← На сайт
           </Link>
         </nav>
-
-        <div className="mt-8 pt-4 border-t border-[var(--border)]">
-          {session.user?.email && (
-            <p className="mb-3 text-xs text-[var(--muted-foreground)] truncate">
-              {session.user.email}
-            </p>
-          )}
-          <LogoutButton />
-        </div>
       </aside>
 
       {children}

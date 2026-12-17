@@ -72,6 +72,7 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '20')))
     const tag = searchParams.get('tag')
     const category = searchParams.get('category')
+    const categoryId = searchParams.get('categoryId')
     const status = searchParams.get('status')
 
     const skip = (page - 1) * limit
@@ -85,6 +86,10 @@ export async function GET(request: NextRequest) {
 
     if (category) {
       where.category = { slug: category }
+    }
+
+    if (categoryId) {
+      where.categoryId = categoryId
     }
 
     if (tag) {

@@ -47,12 +47,19 @@ model Note {
 }
 
 model Category {
-  id    String @id @default(cuid())
-  name  String
-  slug  String @unique
-  notes Note[]
+  id        String     @id @default(cuid())
+  name      String
+  slug      String     @unique
+  parentId  String?
+  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children  Category[] @relation("CategoryTree")
+  notes     Note[]
+  files     File[]
+  books     Book[]
+  links     Link[]
 
   @@index([slug])
+  @@index([parentId])
 }
 
 model Tag {
@@ -74,14 +81,47 @@ model NoteTag {
 }
 
 model File {
-  id        String     @id @default(cuid())
-  name      String
-  path      String
-  mime      String
-  size      Int
-  isPublic  Boolean    @default(false)
-  notes     NoteFile[]
-  createdAt DateTime   @default(now())
+  id         String     @id @default(cuid())
+  name       String
+  path       String
+  mime       String
+  size       Int
+  isPublic   Boolean    @default(false)
+  categoryId String?
+  category   Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags       String[]
+  notes      NoteFile[]
+  createdAt  DateTime   @default(now())
+
+  @@index([categoryId])
+}
+
+model Book {
+  id          String    @id @default(cuid())
+  title       String
+  author      String?
+  description String?
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags        String[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([categoryId])
+}
+
+model Link {
+  id          String    @id @default(cuid())
+  title       String
+  url         String
+  description String?
+  categoryId  String?
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags        String[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([categoryId])
 }
 
 model NoteFile {

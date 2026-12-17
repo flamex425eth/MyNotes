@@ -1,7 +1,7 @@
 import type { ReactNode, CSSProperties } from 'react'
 import Link from 'next/link'
-import { prisma } from '@/lib/prisma'
 import { getSiteSettings } from '@/lib/settings'
+import BackButton from '@/components/shared/BackButton'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,18 +20,16 @@ const lightVars = {
   '--destructive': '#ef4444',
 } as CSSProperties
 
-// Вкладки для верхнего меню (при ошибке БД — пустой список)
-async function getHeaderTabs() {
-  try {
-    return await prisma.tab.findMany({ orderBy: { order: 'asc' } })
-  } catch {
-    return []
-  }
-}
+const NAV_ITEMS = [
+  { href: '/notes', label: 'Заметки' },
+  { href: '/files', label: 'Файлы' },
+  { href: '/links', label: 'Ссылки' },
+  { href: '/books', label: 'Книги' },
+]
 
 export default async function PublicLayout({ children }: { children: ReactNode }) {
-  const [settings, tabs] = await Promise.all([getSiteSettings(), getHeaderTabs()])
-  const siteTitle = settings.site_title || 'MyNotes'
+  const { site_title } = await getSiteSettings()
+  const siteTitle = site_title || 'MyNotes'
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-slate-900 antialiased" style={lightVars}>
@@ -40,24 +38,23 @@ export default async function PublicLayout({ children }: { children: ReactNode }
           <Link href="/" className="shrink-0 text-lg font-bold text-slate-900">
             📝 {siteTitle}
           </Link>
-          <div className="flex items-center gap-5 overflow-x-auto text-sm">
-            {tabs.map((tab) => (
+
+          <div className="flex items-center gap-4 text-sm">
+            <BackButton />
+            {NAV_ITEMS.map((item) => (
               <Link
-                key={tab.id}
-                href={`/tabs/${tab.slug}`}
-                className="shrink-0 text-slate-600 transition-colors hover:text-slate-900"
+                key={item.href}
+                href={item.href}
+                className="hidden shrink-0 text-slate-600 transition-colors hover:text-slate-900 sm:block"
               >
-                {tab.title}
+                {item.label}
               </Link>
             ))}
-            <Link href="/notes" className="shrink-0 text-slate-600 transition-colors hover:text-slate-900">
-              Заметки
-            </Link>
-            <Link href="/files" className="shrink-0 text-slate-600 transition-colors hover:text-slate-900">
-              Файлы
-            </Link>
-            <Link href="/search" className="shrink-0 text-slate-600 transition-colors hover:text-slate-900">
-              Поиск
+            <Link
+              href="/"
+              className="shrink-0 rounded-lg border border-slate-200 px-3 py-1.5 text-slate-600 transition-colors hover:bg-slate-50"
+            >
+              На главную
             </Link>
           </div>
         </nav>
