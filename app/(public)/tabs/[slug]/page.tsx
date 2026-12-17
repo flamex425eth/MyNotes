@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import type { Metadata } from 'next'
+import 'katex/dist/katex.min.css'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,28 +34,40 @@ export default async function TabPage({ params }: Props) {
       <h1 className="text-3xl font-bold mb-8">{tab.title}</h1>
 
       {tab.type === 'markdown_page' && (
-        <div className="prose prose-neutral dark:prose-invert max-w-none">
+        <div className="markdown-body max-w-none">
           <ReactMarkdown
             remarkPlugins={[remarkGfm, remarkMath]}
             rehypePlugins={[rehypeKatex]}
           >
-            {String(config.content ?? '')}
+            {typeof config.content === 'string' ? config.content : ''}
           </ReactMarkdown>
         </div>
       )}
 
       {tab.type === 'notes_list' && (
-        <NotesList categorySlug={String(config.categorySlug ?? '') || undefined} tagSlug={String(config.tagSlug ?? '') || undefined} />
+        <NotesList
+          categorySlug={typeof config.categorySlug === 'string' ? config.categorySlug : undefined}
+          tagSlug={typeof config.tagSlug === 'string' ? config.tagSlug : undefined}
+        />
       )}
 
       {tab.type === 'files_gallery' && (
-        <FilesGallery />
+        <FilesGallery
+          tagSlug={typeof config.tagSlug === 'string' ? config.tagSlug : undefined}
+        />
       )}
     </div>
   )
 }
 
-async function NotesList({ categorySlug, tagSlug }: { categorySlug?: string; tagSlug?: string }) {
+// Список опубликованных заметок с фильтром по категории и/или тегу
+async function NotesList({
+  categorySlug,
+  tagSlug,
+}: {
+  categorySlug?: string
+  tagSlug?: string
+}) {
   const where: Record<string, unknown> = { status: 'published' }
 
   if (categorySlug) {
@@ -67,8 +80,8 @@ async function NotesList({ categorySlug, tagSlug }: { categorySlug?: string; tag
 
   const notes = await prisma.note.findMany({
     where,
-    orderBy: { createdAt: 'desc' },
-    include: { category: true },
+    orderBy: { updatedAt: 'desc' },
+    include: { category: true, tags: { include: { tag: true } } },
   })
 
   if (notes.length === 0) {
@@ -82,11 +95,17 @@ async function NotesList({ categorySlug, tagSlug }: { categorySlug?: string; tag
           <a href={`/notes/${note.slug}`} className="block">
             <h3 className="text-lg font-medium mb-1 hover:underline">{note.title}</h3>
             {note.excerpt && (
-              <p className="text-sm text-[var(--muted-foreground)]">{note.excerpt}</p>
+              <p className="text-sm text-[var(--muted-foreground)] mb-2">{note.excerpt}</p>
             )}
-            <time className="text-xs text-[var(--muted-foreground)] mt-2 block">
-              {new Date(note.createdAt).toLocaleDateString('ru-RU')}
-            </time>
+            <div className="flex items-center gap-3 text-xs text-[var(--muted-foreground)]">
+              <time>{new Date(note.updatedAt).toLocaleDateString('ru-RU')}</time>
+              {note.category && (
+                <span className="px-2 py-0.5 rounded bg-[var(--muted)]">{note.category.name}</span>
+              )}
+              {note.tags.map(({ tag }) => (
+                <span key={tag.id}>#{tag.name}</span>
+              ))}
+            </div>
           </a>
         </article>
       ))}
@@ -94,9 +113,32 @@ async function NotesList({ categorySlug, tagSlug }: { categorySlug?: string; tag
   )
 }
 
-async function FilesGallery() {
+// Галерея публичных файлов; при наличии tagSlug — файлы из заметок с этим тегом
+async function FilesGallery({ tagSlug }: { tagSlug?: string }) {
+  let where: Record<string, unknown> = { isPublic: true }
+
+  if (tagSlug) {
+    const links = await prisma.noteFile.findMany({
+      where: {
+        note: {
+          status: 'published',
+          tags: { some: { tag: { slug: tagSlug } } },
+        },
+      },
+      select: { fileId: true },
+    })
+
+    const fileIds = Array.from(new Set(links.map((link) => link.fileId)))
+
+    if (fileIds.length === 0) {
+      return <p className="text-[var(--muted-foreground)]">Нет файлов по этому фильтру.</p>
+    }
+
+    where = { isPublic: true, id: { in: fileIds } }
+  }
+
   const files = await prisma.file.findMany({
-    where: { isPublic: true },
+    where,
     orderBy: { createdAt: 'desc' },
   })
 
@@ -106,20 +148,37 @@ async function FilesGallery() {
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-      {files.map((file) => (
-        <a
-          key={file.id}
-          href={file.path}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="block p-4 rounded-lg border border-[var(--border)] hover:border-[var(--foreground)] transition-colors text-center"
-        >
-          <div className="text-3xl mb-2">
-            {file.mime.startsWith('image/') ? '🖼️' : '📄'}
-          </div>
-          <p className="text-sm truncate">{file.name}</p>
-        </a>
-      ))}
+      {files.map((file) => {
+        const isImage = file.mime.startsWith('image/')
+
+        return (
+          <a
+            key={file.id}
+            href={file.path}
+            target="_blank"
+            rel="noopener noreferrer"
+            {...(!isImage ? { download: file.name } : {})}
+            className="block p-4 rounded-lg border border-[var(--border)] hover:border-[var(--foreground)] transition-colors text-center"
+          >
+            {isImage ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={file.path}
+                alt={file.name}
+                className="w-full h-28 object-cover rounded-md mb-2"
+              />
+            ) : (
+              <div className="text-3xl mb-2">📄</div>
+            )}
+            <p className="text-sm truncate" title={file.name}>
+              {file.name}
+            </p>
+            {!isImage && (
+              <span className="text-xs text-[var(--muted-foreground)]">Скачать</span>
+            )}
+          </a>
+        )
+      })}
     </div>
   )
 }

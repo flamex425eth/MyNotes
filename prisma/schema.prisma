@@ -99,6 +99,7 @@ model Tab {
   slug   String  @unique
   type   TabType
   config Json
+  order  Int     @default(0)
 
   @@index([slug])
 }

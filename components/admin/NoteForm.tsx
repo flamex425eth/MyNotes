@@ -289,7 +289,7 @@ export default function NoteForm({ mode, initialData, onSaved }: NoteFormProps) 
             className={`${inputCls} font-mono text-sm`}
           />
         ) : (
-          <div className="min-h-[14rem] max-h-[32rem] overflow-auto rounded-lg border border-[var(--border)] bg-[var(--background)] p-4 text-sm">
+          <div className="markdown-body min-h-[14rem] max-h-[32rem] overflow-auto rounded-lg border border-[var(--border)] bg-[var(--background)] p-4 text-sm">
             {contentMd.trim() ? (
               <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
                 {contentMd}

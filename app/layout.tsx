@@ -1,6 +1,16 @@
 import type { Metadata } from 'next'
 import './globals.css'
+import { prisma } from '@/lib/prisma'
 import { getSiteSettings } from '@/lib/settings'
+
+// Вкладки для верхнего меню (при ошибке БД — пустой список)
+async function getHeaderTabs() {
+  try {
+    return await prisma.tab.findMany({ orderBy: { order: 'asc' } })
+  } catch {
+    return []
+  }
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   const { site_title, site_description } = await getSiteSettings()
@@ -18,6 +28,7 @@ export default async function RootLayout({
 }) {
   const { site_title } = await getSiteSettings()
   const logoTitle = site_title || 'MyNotes'
+  const headerTabs = await getHeaderTabs()
 
   return (
     <html lang="ru">
@@ -28,6 +39,15 @@ export default async function RootLayout({
               📝 {logoTitle}
             </a>
             <div className="flex items-center gap-6 text-sm">
+              {headerTabs.map((tab) => (
+                <a
+                  key={tab.id}
+                  href={`/tabs/${tab.slug}`}
+                  className="hover:text-[var(--muted-foreground)] transition-colors"
+                >
+                  {tab.title}
+                </a>
+              ))}
               <a href="/notes" className="hover:text-[var(--muted-foreground)] transition-colors">
                 Заметки
               </a>

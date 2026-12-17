@@ -2,33 +2,45 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { TabType, Prisma } from '@prisma/client'
 import { z } from 'zod'
+import { tabSlugSchema, validateTabConfig } from '@/lib/tab-config'
 
 const createTabSchema = z.object({
   title: z.string().min(1).max(200),
-  slug: z.string().min(1).max(200).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  slug: tabSlugSchema,
   type: z.nativeEnum(TabType),
+  order: z.number().int().default(0),
   config: z.record(z.unknown()).optional(),
 })
 
+// GET: список вкладок, отсортированных по order
 export async function GET() {
-  const tabs = await prisma.tab.findMany({
-    orderBy: { title: 'asc' },
-  })
+  try {
+    const tabs = await prisma.tab.findMany({
+      orderBy: { order: 'asc' },
+    })
 
-  return NextResponse.json(tabs)
+    return NextResponse.json(tabs)
+  } catch (error) {
+    console.error('GET /api/tabs error:', error)
+    return NextResponse.json({ error: 'Failed to fetch tabs' }, { status: 500 })
+  }
 }
 
+// POST: создание вкладки (config валидируется по типу)
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
     const data = createTabSchema.parse(body)
+
+    const config = validateTabConfig(data.type, data.config ?? {})
 
     const tab = await prisma.tab.create({
       data: {
         title: data.title,
         slug: data.slug,
         type: data.type,
-        config: (data.config ?? {}) as Prisma.InputJsonValue,
+        order: data.order,
+        config: config as Prisma.InputJsonValue,
       },
     })
 
@@ -37,44 +49,15 @@ export async function POST(request: NextRequest) {
     if (error instanceof z.ZodError) {
       return NextResponse.json({ errors: error.errors }, { status: 400 })
     }
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
-  }
-}
 
-export async function PUT(request: NextRequest) {
-  try {
-    const body = await request.json()
-    const { id, ...data } = body
-
-    if (!id) {
-      return NextResponse.json({ error: 'ID is required' }, { status: 400 })
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      return NextResponse.json({ error: 'Tab slug already exists' }, { status: 409 })
     }
 
-    const tab = await prisma.tab.update({
-      where: { id },
-      data: {
-        title: data.title,
-        slug: data.slug,
-        type: data.type,
-        config: data.config ? (data.config as Prisma.InputJsonValue) : undefined,
-      },
-    })
-
-    return NextResponse.json(tab)
-  } catch (error) {
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    console.error('POST /api/tabs error:', error)
+    return NextResponse.json({ error: 'Failed to create tab' }, { status: 500 })
   }
-}
-
-export async function DELETE(request: NextRequest) {
-  const { searchParams } = new URL(request.url)
-  const id = searchParams.get('id')
-
-  if (!id) {
-    return NextResponse.json({ error: 'ID is required' }, { status: 400 })
-  }
-
-  await prisma.tab.delete({ where: { id } })
-
-  return NextResponse.json({ success: true })
 }
