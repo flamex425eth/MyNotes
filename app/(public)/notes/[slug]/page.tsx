@@ -58,7 +58,7 @@ export default async function NotePage({ params }: Props) {
         )}
       </header>
 
-      <div className="prose prose-neutral dark:prose-invert max-w-none">
+      <div className="markdown-body max-w-none text-slate-800">
         <ReactMarkdown
           remarkPlugins={[remarkGfm, remarkMath]}
           rehypePlugins={[rehypeKatex]}
