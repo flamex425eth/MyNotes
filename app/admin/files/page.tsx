@@ -1,7 +1,6 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
 
 type FileItem = {
   id: string
@@ -89,30 +88,7 @@ export default function AdminFilesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--muted)]">
-      <aside className="fixed left-0 top-0 bottom-0 w-64 bg-[var(--background)] border-r border-[var(--border)] p-6">
-        <h1 className="text-xl font-bold mb-8">⚙️ Админ</h1>
-        <nav className="space-y-2">
-          <Link href="/admin" className="block px-3 py-2 rounded hover:bg-[var(--muted)] transition-colors">
-            Дашборд
-          </Link>
-          <Link href="/admin/notes" className="block px-3 py-2 rounded hover:bg-[var(--muted)] transition-colors">
-            Заметки
-          </Link>
-          <Link href="/admin/tabs" className="block px-3 py-2 rounded hover:bg-[var(--muted)] transition-colors">
-            Вкладки
-          </Link>
-          <Link href="/admin/files" className="block px-3 py-2 rounded bg-[var(--muted)] font-medium">
-            Файлы
-          </Link>
-          <hr className="border-[var(--border)] my-4" />
-          <Link href="/" className="block px-3 py-2 rounded hover:bg-[var(--muted)] transition-colors text-[var(--muted-foreground)]">
-            ← На сайт
-          </Link>
-        </nav>
-      </aside>
-
-      <main className="ml-64 p-8">
+    <main className="ml-64 p-8">
         <h2 className="text-2xl font-bold mb-6">Файлы</h2>
 
         <form
@@ -209,8 +185,7 @@ export default function AdminFilesPage() {
             </tbody>
           </table>
         </div>
-      </main>
-    </div>
+    </main>
   )
 }
 

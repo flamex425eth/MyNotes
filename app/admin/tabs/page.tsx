@@ -1,5 +1,4 @@
 import { prisma } from '@/lib/prisma'
-import Link from 'next/link'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,30 +8,7 @@ export default async function AdminTabsPage() {
   })
 
   return (
-    <div className="min-h-screen bg-[var(--muted)]">
-      <aside className="fixed left-0 top-0 bottom-0 w-64 bg-[var(--background)] border-r border-[var(--border)] p-6">
-        <h1 className="text-xl font-bold mb-8">⚙️ Админ</h1>
-        <nav className="space-y-2">
-          <Link href="/admin" className="block px-3 py-2 rounded hover:bg-[var(--muted)] transition-colors">
-            Дашборд
-          </Link>
-          <Link href="/admin/notes" className="block px-3 py-2 rounded hover:bg-[var(--muted)] transition-colors">
-            Заметки
-          </Link>
-          <Link href="/admin/tabs" className="block px-3 py-2 rounded bg-[var(--muted)] font-medium">
-            Вкладки
-          </Link>
-          <Link href="/admin/files" className="block px-3 py-2 rounded hover:bg-[var(--muted)] transition-colors">
-            Файлы
-          </Link>
-          <hr className="border-[var(--border)] my-4" />
-          <Link href="/" className="block px-3 py-2 rounded hover:bg-[var(--muted)] transition-colors text-[var(--muted-foreground)]">
-            ← На сайт
-          </Link>
-        </nav>
-      </aside>
-
-      <main className="ml-64 p-8">
+    <main className="ml-64 p-8">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-2xl font-bold">Вкладки</h2>
           <button className="px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 transition-opacity">
@@ -64,7 +40,6 @@ export default async function AdminTabsPage() {
             <p className="text-[var(--muted-foreground)] col-span-full">Нет вкладок.</p>
           )}
         </div>
-      </main>
-    </div>
+    </main>
   )
 }
