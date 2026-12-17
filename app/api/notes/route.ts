@@ -60,6 +60,7 @@ const createNoteSchema = z.object({
   status: z.nativeEnum(NoteStatus).optional(),
   categoryId: z.string().optional().nullable(),
   tags: z.array(z.string()).optional().default([]),
+  fileIds: z.array(z.string()).optional().default([]),
 })
 
 // GET: список заметок с пагинацией и фильтрами
@@ -177,6 +178,22 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Создание связей с файлами (NoteFile), без дублей и только для существующих файлов
+    if (data.fileIds && data.fileIds.length > 0) {
+      const uniqueFileIds = Array.from(new Set(data.fileIds))
+      const existingFiles = await prisma.file.findMany({
+        where: { id: { in: uniqueFileIds } },
+        select: { id: true },
+      })
+
+      if (existingFiles.length > 0) {
+        await prisma.noteFile.createMany({
+          data: existingFiles.map((f) => ({ noteId: note.id, fileId: f.id })),
+          skipDuplicates: true,
+        })
+      }
+    }
+
     // Получение полной заметки с связями
     const fullNote = await prisma.note.findUnique({
       where: { id: note.id },
@@ -184,6 +201,9 @@ export async function POST(request: NextRequest) {
         category: true,
         tags: {
           include: { tag: true },
+        },
+        files: {
+          include: { file: true },
         },
       },
     })

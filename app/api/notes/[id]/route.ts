@@ -68,6 +68,7 @@ const updateNoteSchema = z.object({
   status: z.nativeEnum(NoteStatus).optional(),
   categoryId: z.string().optional().nullable(),
   tags: z.array(z.string()).optional(),
+  fileIds: z.array(z.string()).optional(),
 })
 
 const noteInclude = {
@@ -163,6 +164,24 @@ export async function PUT(request: NextRequest, { params }: RouteContext) {
       if (connections.length > 0) {
         await prisma.noteTag.createMany({
           data: connections,
+          skipDuplicates: true,
+        })
+      }
+    }
+
+    // Обновление файлов: удалить старые связи NoteFile, создать новых (без дублей)
+    if (data.fileIds !== undefined) {
+      await prisma.noteFile.deleteMany({ where: { noteId: updated.id } })
+
+      const uniqueFileIds = Array.from(new Set(data.fileIds))
+      const existingFiles = await prisma.file.findMany({
+        where: { id: { in: uniqueFileIds } },
+        select: { id: true },
+      })
+
+      if (existingFiles.length > 0) {
+        await prisma.noteFile.createMany({
+          data: existingFiles.map((f) => ({ noteId: updated.id, fileId: f.id })),
           skipDuplicates: true,
         })
       }

@@ -1,52 +1,122 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { mkdir, unlink, writeFile } from 'fs/promises'
+import path from 'path'
 
-export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url)
-  const isPublic = searchParams.get('public')
+export const runtime = 'nodejs'
 
-  const where: Record<string, unknown> = {}
-  if (isPublic !== null) {
-    where.isPublic = isPublic === 'true'
-  }
+const MAX_FILE_SIZE = 20 * 1024 * 1024 // 20MB
+const UPLOADS_DIR = path.join(process.cwd(), 'public', 'uploads')
 
-  const files = await prisma.file.findMany({
-    where,
-    orderBy: { createdAt: 'desc' },
-  })
+// Очистка имени файла: только латиница/цифры/дефисы, ограничение длины
+function sanitizeFileName(originalName: string): string {
+  const ext = path.extname(originalName).toLowerCase().slice(0, 10)
+  const base = path
+    .basename(originalName, path.extname(originalName))
+    .normalize('NFKD')
+    .replace(/[^\w\s.-]/g, '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 80)
 
-  return NextResponse.json(files)
+  return `${base || 'file'}${ext}`
 }
 
-export async function POST(request: NextRequest) {
+// GET: список файлов с пагинацией и фильтром isPublic
+export async function GET(request: NextRequest) {
   try {
-    const body = await request.json()
+    const { searchParams } = new URL(request.url)
 
-    const file = await prisma.file.create({
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1'))
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '50')))
+    const isPublicParam = searchParams.get('isPublic') ?? searchParams.get('public')
+
+    const where: Record<string, unknown> = {}
+    if (isPublicParam !== null) {
+      where.isPublic = isPublicParam === 'true'
+    }
+
+    const skip = (page - 1) * limit
+
+    const [items, total] = await Promise.all([
+      prisma.file.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      prisma.file.count({ where }),
+    ])
+
+    return NextResponse.json({
+      items,
+      total,
+      page,
+      limit,
+    })
+  } catch (error) {
+    console.error('GET /api/files error:', error)
+    return NextResponse.json({ error: 'Failed to fetch files' }, { status: 500 })
+  }
+}
+
+// POST: загрузка файла (multipart/form-data, поле file, опционально isPublic)
+export async function POST(request: NextRequest) {
+  let savedPath: string | null = null
+
+  try {
+    const formData = await request.formData()
+    const uploaded = formData.get('file')
+
+    if (!uploaded || typeof uploaded === 'string') {
+      return NextResponse.json({ error: 'File is required' }, { status: 400 })
+    }
+
+    const file = uploaded as File
+
+    if (file.size === 0) {
+      return NextResponse.json({ error: 'File is empty' }, { status: 400 })
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      return NextResponse.json({ error: 'File too large (max 20MB)' }, { status: 413 })
+    }
+
+    const isPublic = formData.get('isPublic') === 'true' || formData.get('isPublic') === 'on'
+
+    // Уникальное имя: timestamp + безопасное имя
+    const uniqueName = `${Date.now()}-${sanitizeFileName(file.name)}`
+    const diskPath = path.join(UPLOADS_DIR, uniqueName)
+    savedPath = diskPath
+
+    await mkdir(UPLOADS_DIR, { recursive: true })
+    const buffer = Buffer.from(await file.arrayBuffer())
+    await writeFile(diskPath, buffer)
+
+    const created = await prisma.file.create({
       data: {
-        name: body.name,
-        path: body.path,
-        mime: body.mime,
-        size: body.size,
-        isPublic: body.isPublic ?? false,
+        name: file.name,
+        path: `/uploads/${uniqueName}`,
+        mime: file.type || 'application/octet-stream',
+        size: file.size,
+        isPublic,
       },
     })
 
-    return NextResponse.json(file, { status: 201 })
+    return NextResponse.json(created, { status: 201 })
   } catch (error) {
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    // Если запись в БД не удалась — чистим физический файл
+    if (savedPath) {
+      try {
+        await unlink(savedPath)
+      } catch {
+        // ignore
+      }
+    }
+
+    console.error('POST /api/files error:', error)
+    return NextResponse.json({ error: 'Failed to upload file' }, { status: 500 })
   }
-}
-
-export async function DELETE(request: NextRequest) {
-  const { searchParams } = new URL(request.url)
-  const id = searchParams.get('id')
-
-  if (!id) {
-    return NextResponse.json({ error: 'ID is required' }, { status: 400 })
-  }
-
-  await prisma.file.delete({ where: { id } })
-
-  return NextResponse.json({ success: true })
 }
