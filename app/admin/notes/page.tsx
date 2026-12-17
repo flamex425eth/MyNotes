@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
 
 export const dynamic = 'force-dynamic'
@@ -12,9 +13,12 @@ export default async function AdminNotesPage() {
     <main className="ml-64 p-8">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-2xl font-bold">Заметки</h2>
-          <button className="px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 transition-opacity">
+          <Link
+            href="/admin/notes/new"
+            className="px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 transition-opacity"
+          >
             + Новая заметка
-          </button>
+          </Link>
         </div>
 
         <div className="bg-[var(--background)] rounded-xl border border-[var(--border)] overflow-hidden">
@@ -42,6 +46,9 @@ export default async function AdminNotesPage() {
                     {new Date(note.updatedAt).toLocaleDateString('ru-RU')}
                   </td>
                   <td className="px-4 py-3 text-right">
+                    <Link href={`/admin/notes/${note.id}`} className="text-sm hover:underline mr-3">
+                      Редактировать
+                    </Link>
                     <a href={`/notes/${note.slug}`} target="_blank" className="text-sm hover:underline mr-3">
                       Открыть
                     </a>
